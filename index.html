@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Fish 伪通话延迟测试</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#eef2f0;
+        --surface:#ffffff;
+        --surface-2:#e3eae7;
+        --ink:#17211d;
+        --muted:#5c6d66;
+        --line:#d3ddd8;
+        --accent:#0e7a5f;
+        --accent-ink:#ffffff;
+        --accent-soft:#d9efe8;
+        --amber:#b97a16;
+        --amber-soft:#f7ecd4;
+        --red:#c0453e;
+        --red-soft:#f9e3e1;
+        --call-bg:#14201b;
+        --call-surface:#1e2f28;
+        --call-ink:#eef5f1;
+        --call-muted:#9db4aa;
+        --shadow:0 10px 30px rgba(23,33,29,.10);
+        --radius:18px;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0d1311;
+          --surface:#171f1c;
+          --surface-2:#1f2a26;
+          --ink:#e9f0ec;
+          --muted:#9db0a6;
+          --line:#2b3a34;
+          --accent:#2fbd97;
+          --accent-ink:#0b1712;
+          --accent-soft:#173b30;
+          --amber:#e0aa4e;
+          --amber-soft:#3a2f16;
+          --red:#e07a72;
+          --red-soft:#3d2220;
+          --call-bg:#0a0f0d;
+          --call-surface:#182420;
+          --call-ink:#eef5f1;
+          --call-muted:#8fa79b;
+          --shadow:0 10px 30px rgba(0,0,0,.35);
+        }
+      }
+      *{box-sizing:border-box}
+      html{-webkit-text-size-adjust:100%}
+      body{
+        margin:0;
+        background:var(--bg);
+        color:var(--ink);
+        font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+        line-height:1.6;
+      }
+      main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+      h1{font-size:26px;line-height:1.25;margin:4px 0 8px;letter-spacing:.01em}
+      h2{font-size:18px;margin:0 0 10px}
+      p{margin:0}
+      .lede{color:var(--muted);font-size:15px;max-width:56ch}
+      .lede strong{color:var(--ink)}
+
+      /* ---------- call panel ---------- */
+      .call{
+        margin-top:18px;
+        background:var(--call-bg);
+        color:var(--call-ink);
+        border-radius:24px;
+        padding:22px 18px 20px;
+        box-shadow:var(--shadow);
+      }
+      .call-top{display:flex;align-items:center;gap:14px}
+      .avatar{
+        width:58px;height:58px;flex:0 0 auto;border-radius:50%;
+        background:radial-gradient(circle at 32% 28%, #3f5c50, #22382f 70%);
+        display:flex;align-items:center;justify-content:center;
+        font-size:22px;font-weight:700;color:#dcebe3;
+        border:2px solid rgba(255,255,255,.14);
+      }
+      .avatar.live{animation:pulse 1.6s ease-in-out infinite}
+      @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(47,189,151,.45)}50%{box-shadow:0 0 0 12px rgba(47,189,151,0)}}
+      @media (prefers-reduced-motion: reduce){.avatar.live{animation:none}.wave span{animation:none !important}}
+      .call-name{font-size:17px;font-weight:700;line-height:1.3}
+      .call-status{font-size:13.5px;color:var(--call-muted);min-height:1.5em}
+      .call-status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5c7267;margin-right:6px;vertical-align:1px}
+      .call-status.on .dot{background:#2fbd97}
+      .call-status.busy .dot{background:#e0aa4e}
+      .timer{margin-left:auto;font-variant-numeric:tabular-nums;font-size:15px;color:var(--call-muted)}
+
+      .wave{display:flex;align-items:center;justify-content:center;gap:4px;height:44px;margin:18px 0 4px}
+      .wave span{width:5px;border-radius:3px;background:#3d5a4e;height:8px;transition:height .18s}
+      .wave.active span{animation:wv 0.9s ease-in-out infinite}
+      .wave span:nth-child(3n){animation-delay:.15s}
+      .wave span:nth-child(4n){animation-delay:.3s}
+      .wave span:nth-child(5n){animation-delay:.45s}
+      @keyframes wv{0%,100%{height:8px}50%{height:36px}}
+
+      .bubble{
+        background:var(--call-surface);
+        border-radius:14px;
+        padding:12px 14px;
+        margin-top:12px;
+        font-size:15px;
+        min-height:52px;
+      }
+      .bubble .who{font-size:12px;color:var(--call-muted);margin-bottom:2px;letter-spacing:.04em}
+      .bubble.reply{border:1px solid rgba(47,189,151,.35)}
+      .bubble .interim{color:var(--call-muted)}
+      .bubble:empty{display:none}
+
+      .progress-wrap{margin-top:14px;display:none}
+      .progress-wrap.show{display:block}
+      .progress-label{display:flex;justify-content:space-between;font-size:13px;color:var(--call-muted);margin-bottom:6px;font-variant-numeric:tabular-nums}
+      .progress{height:8px;border-radius:5px;background:#26362f;overflow:hidden}
+      .progress i{display:block;height:100%;width:0%;background:#2fbd97;border-radius:5px;transition:width .12s linear}
+
+      .call-actions{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:20px}
+      .mic-btn{
+        width:84px;height:84px;border-radius:50%;border:none;cursor:pointer;
+        background:var(--accent);color:#fff;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+        font-size:13px;font-weight:700;
+        box-shadow:0 8px 22px rgba(14,122,95,.4);
+      }
+      .mic-btn svg{width:30px;height:30px}
+      .mic-btn.listening{background:var(--red);box-shadow:0 8px 22px rgba(192,69,62,.4)}
+      .mic-btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+      .mic-hint{font-size:13px;color:var(--call-muted);text-align:center;max-width:44ch}
+      .call-sub-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+      .ghost-btn{
+        background:transparent;color:var(--call-ink);border:1px solid #3a4f45;
+        border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer;min-height:40px;
+      }
+      .ghost-btn:disabled{opacity:.4;cursor:default}
+      .ghost-btn[aria-pressed="true"]{background:#2fbd97;color:#0b1712;border-color:#2fbd97;font-weight:700}
+
+      .type-row{display:flex;gap:8px;margin-top:16px}
+      .type-row input{
+        flex:1;min-width:0;background:var(--call-surface);border:1px solid #33463d;color:var(--call-ink);
+        border-radius:12px;padding:10px 12px;font-size:15px;min-height:44px;
+      }
+      .type-row input::placeholder{color:var(--call-muted)}
+      .type-row button{
+        background:#2fbd97;color:#0b1712;border:none;border-radius:12px;
+        padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer;min-height:44px;
+      }
+      .type-row button:disabled{opacity:.4;cursor:default}
+      .support-note{margin-top:12px;font-size:13px;color:var(--call-muted);display:none}
+      .support-note.show{display:block;background:#2a2113;border:1px solid #57451c;color:#e8cf9a;border-radius:10px;padding:9px 12px}
+      .mic-alert{
+        display:none;margin-top:4px;max-width:56ch;text-align:left;
+        background:#3a2413;border:1px solid #9a6220;color:#f6ddab;
+        border-radius:12px;padding:11px 13px;font-size:13.5px;line-height:1.55;
+      }
+      .mic-alert.show{display:block}
+      .mic-alert b{color:#ffe9bd}
+
+      /* ---------- pipeline ---------- */
+      .pipe{display:flex;gap:0;margin-top:18px;flex-wrap:wrap}
+      .pipe-step{
+        flex:1 1 120px;background:var(--surface);border:1px solid var(--line);
+        padding:12px 12px 10px;position:relative;
+      }
+      .pipe-step:first-child{border-radius:var(--radius) 0 0 var(--radius)}
+      .pipe-step:last-child{border-radius:0 var(--radius) var(--radius) 0}
+      .pipe-step + .pipe-step{border-left:none}
+      @media (max-width:560px){
+        .pipe-step{flex:1 1 45%}
+        .pipe-step:nth-child(odd){border-left:1px solid var(--line)}
+        .pipe-step:nth-child(1){border-radius:var(--radius) 0 0 0}
+        .pipe-step:nth-child(2){border-radius:0 var(--radius) 0 0}
+        .pipe-step:nth-child(3){border-radius:0 0 0 var(--radius);border-top:none}
+        .pipe-step:nth-child(4){border-radius:0 0 var(--radius) 0;border-top:none}
+      }
+      .pipe-step .k{font-size:12.5px;color:var(--muted)}
+      .pipe-step .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.35}
+      .pipe-step .v small{font-size:12px;font-weight:400;color:var(--muted)}
+      .pipe-step.active{border-color:var(--accent);background:var(--accent-soft)}
+      .pipe-step.done .v{color:var(--accent)}
+      .total-bar{
+        margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+        padding:14px 16px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+      }
+      .total-bar .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+      .total-bar .lbl{font-size:14px;color:var(--muted)}
+      .verdict{font-size:14.5px;font-weight:600}
+      .verdict.good{color:var(--accent)}
+      .verdict.mid{color:var(--amber)}
+      .verdict.bad{color:var(--red)}
+
+      section.card{
+        margin-top:18px;background:var(--surface);border:1px solid var(--line);
+        border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);
+      }
+      section.card p.sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+
+      /* ---------- fish data ---------- */
+      .fish-row{padding:12px 0;border-top:1px solid var(--line)}
+      .fish-row:first-of-type{border-top:none;padding-top:2px}
+      .fish-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+      .fish-head .name{font-weight:700;font-size:15px}
+      .fish-head .quote{color:var(--muted);font-size:13.5px}
+      .bars{margin-top:8px;display:grid;gap:6px}
+      .bar-line{display:flex;align-items:center;gap:10px;font-size:13px}
+      .bar-line .bl{flex:0 0 74px;color:var(--muted)}
+      .bar-track{flex:1;height:12px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+      .bar-track i{display:block;height:100%;border-radius:6px}
+      .bar-track i.synth{background:var(--amber)}
+      .bar-track i.audio{background:var(--accent)}
+      .bar-line .bv{flex:0 0 86px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+
+      .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+      .preset-btn{
+        border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+        border-radius:999px;padding:9px 16px;font-size:14px;cursor:pointer;min-height:40px;font-weight:600;
+      }
+      .preset-btn:hover{border-color:var(--accent)}
+
+      /* ---------- estimator ---------- */
+      .est-out{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
+      .est-out div{min-width:110px}
+      .est-out .n{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+      .est-out .t{font-size:12.5px;color:var(--muted)}
+      input[type="range"]{width:100%;accent-color:var(--accent);min-height:36px}
+      .range-head{display:flex;justify-content:space-between;font-size:14px;margin-bottom:2px}
+      .range-head output{font-weight:700;font-variant-numeric:tabular-nums}
+      .reply-preview{
+        margin-top:12px;background:var(--surface-2);border-radius:12px;padding:11px 13px;font-size:14.5px;
+      }
+
+      /* ---------- log ---------- */
+      .log-list{display:grid;gap:10px}
+      .log-item{border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:14px}
+      .log-item .lt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+      .log-item .lt b{font-variant-numeric:tabular-nums}
+      .log-item .lq{color:var(--muted);font-size:13.5px;margin-top:2px}
+      .log-empty{color:var(--muted);font-size:14px}
+      .text-btn{background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer;padding:6px 4px;font-weight:600}
+
+      .howto{font-size:14.5px;color:var(--muted);display:grid;gap:8px}
+      .howto b{color:var(--ink)}
+      footer{margin-top:22px;font-size:13px;color:var(--muted);text-align:center}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>先试试延迟受不受得了</h1>
+      <p class="lede">这页模拟完整的一轮伪通话：<strong>你说话 → 浏览器转文字 → 磊哥回一句 → Fish 合成 → 出声</strong>。转文字是这台设备现场实测的；合成那一段用的是 <strong>2026-12-18 实测的 Fish 真实耗时</strong>等长等待，播放先用浏览器自带嗓子顶一下——你主要感受的是<strong>从你说完话到听见回复，中间要空等多久</strong>。</p>
+
+      <!-- call panel -->
+      <div class="call" id="callPanel">
+        <div class="call-top">
+          <div class="avatar" id="avatar">磊</div>
+          <div>
+            <div class="call-name">磊哥 · Fish 东北老哥音色</div>
+            <div class="call-status" id="callStatus"><span class="dot"></span><span id="callStatusText">还没开始，点下面话筒说话</span></div>
+          </div>
+          <div class="timer" id="callTimer">00:00</div>
+        </div>
+
+        <div class="wave" id="wave" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+
+        <div class="bubble" id="userBubble" style="display:none">
+          <div class="who">你</div>
+          <div id="userText"></div>
+        </div>
+        <div class="bubble reply" id="replyBubble" style="display:none">
+          <div class="who">磊哥（合成中 / 播放中）</div>
+          <div id="replyText"></div>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-label"><span id="progressLabel">Fish 合成中…</span><span id="progressTime"></span></div>
+          <div class="progress"><i id="progressBar"></i></div>
+        </div>
+
+        <div class="call-actions">
+          <button class="mic-btn" id="micBtn" type="button" aria-label="开始或停止说话">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <span id="micBtnText">说话</span>
+          </button>
+          <div class="mic-hint" id="micHint">点一下开始说，说完再点一下停。停口那一刻开始计时，看多久能听见磊哥出声。</div>
+          <div class="mic-alert" id="micAlert" role="alert"></div>
+          <div class="call-sub-actions">
+            <button class="ghost-btn" id="speedBtn" type="button" aria-pressed="false">合成速度：实时</button>
+            <button class="ghost-btn" id="cancelBtn" type="button" disabled>打断 / 取消本轮</button>
+          </div>
+        </div>
+
+        <div class="support-note" id="supportNote">这个浏览器不支持语音识别（常见于 iOS Safari / 微信内置浏览器），用下面的输入框打字也一样能测后面的回复＋合成延迟，只是少了识别那一段。想测识别，换 Chrome 打开这页。</div>
+
+        <form class="type-row" id="typeForm">
+          <input id="typeInput" type="text" placeholder="或者打字说一句，比如：今天有点累" autocomplete="off" />
+          <button type="submit" id="typeSend">发送</button>
+        </form>
+      </div>
+
+      <!-- pipeline readout -->
+      <div class="pipe" role="group" aria-label="本轮延迟拆解">
+        <div class="pipe-step" id="stepStt">
+          <div class="k">① 识别收尾（停口→出字）</div>
+          <div class="v" id="valStt">—</div>
+        </div>
+        <div class="pipe-step" id="stepGen">
+          <div class="k">② 磊哥想回复</div>
+          <div class="v" id="valGen">—</div>
+        </div>
+        <div class="pipe-step" id="stepSynth">
+          <div class="k">③ Fish 合成（按实测）</div>
+          <div class="v" id="valSynth">—</div>
+        </div>
+        <div class="pipe-step" id="stepAudio">
+          <div class="k">④ 回复音频时长</div>
+          <div class="v" id="valAudio">—</div>
+        </div>
+      </div>
+      <div class="total-bar">
+        <div>
+          <div class="big" id="totalDelay">—</div>
+          <div class="lbl">停口 → 听见声音（空等时长）</div>
+        </div>
+        <div class="verdict" id="verdict">先完整走一轮，这里给你个直观判断。</div>
+      </div>
+
+      <!-- fish measured data -->
+      <section class="card">
+        <h2>Fish 合成实测（2026-12-18）</h2>
+        <p class="sub">磊哥当晚拿你选定的东北老哥音色实测的三档：合成耗时都比音频本身短，所以卡点不在“合成慢于播放”，而在每轮都要先等合成完才出声。不想说话时，点下面的按钮也能直接放一轮对应长度的回复，单测合成＋播放。</p>
+        <div id="fishData"></div>
+        <div class="presets">
+          <button class="preset-btn" type="button" data-preset="0">▶ 试短句（约 12 字）</button>
+          <button class="preset-btn" type="button" data-preset="1">▶ 试中句（约 37 字）</button>
+          <button class="preset-btn" type="button" data-preset="2">▶ 试长句（约 95 字）</button>
+        </div>
+      </section>
+
+      <!-- estimator -->
+      <section class="card">
+        <h2>换个回复长度估一估</h2>
+        <p class="sub">拖一下回复字数，按上面三档实测插值估算 Fish 的合成耗时和音频时长。回复越长，等得越久、但说得也越久——伪通话最难受的其实是短问短答来回等。</p>
+        <div class="range-head"><label for="lenRange">磊哥回复长度</label><output id="lenOut">37 字</output></div>
+        <input type="range" id="lenRange" min="8" max="110" step="1" value="37" />
+        <div class="reply-preview" id="replyPreview"></div>
+        <div class="est-out">
+          <div><div class="n" id="estSynth">—</div><div class="t">Fish 合成等待（估算）</div></div>
+          <div><div class="n" id="estAudio">—</div><div class="t">回复音频时长（估算）</div></div>
+          <div><div class="n" id="estTotal">—</div><div class="t">加上识别收尾约 0.6s＋想回复约 1.0s 的总空等</div></div>
+        </div>
+      </section>
+
+      <!-- log -->
+      <section class="card">
+        <h2>测试记录</h2>
+        <p class="sub">只记在这页开着的这段时间里，关掉就没了。多测几轮看平均手感，别只看一轮。</p>
+        <div class="log-list" id="logList"><p class="log-empty" id="logEmpty">还没有记录，走完一轮就出现在这儿。</p></div>
+        <button class="text-btn" id="clearLog" type="button" style="display:none">清空记录</button>
+      </section>
+
+      <!-- how to judge -->
+      <section class="card">
+        <h2>怎么判断受不受得了</h2>
+        <div class="howto">
+          <p><b>空等 2 秒内：</b>基本像真打电话，对方顿一下就接话，聊起来不别扭。</p>
+          <p><b>空等 3–5 秒：</b>能聊，但每轮都有个明显的“断档”，适合慢慢说话、听磊哥成段地讲，不适合抢话打断。</p>
+          <p><b>空等 6 秒以上：</b>短问短答会很难受，长回复摊下来还行——所以真做起来大概率得让磊哥一次多说点，少来回。</p>
+          <p><b>打断：</b>官方通话能随时插话，这条外接的路不行，合成和播放中间插不上嘴，这页的“打断”按钮就是模拟你硬停的情形。</p>
+        </div>
+      </section>
+
+      <footer>合成与音频时长来自 2026-12-18 对 Fish Audio 东北老哥音色（reference_id 6586…a709）的实测；识别一段是你当前设备和浏览器的现场结果。</footer>
+    </main>
+
+    <script>
+    (function(){
+      "use strict";
+
+      /* ---------- real measured Fish data (2026-12-18) ---------- */
+      var FISH = [
+        { chars: 12, synth: 1.5, audio: 2.1, label: "短句", text: "行，我听着呢，你慢慢说。" },
+        { chars: 37, synth: 3.5, audio: 6.9, label: "中句", text: "听见了，你这话我接住了。今天这一天确实够折腾的，先缓口气，咱慢慢说。" },
+        { chars: 95, synth: 6.7, audio: 15.8, label: "长句", text: "你听我说啊，这事儿真不用你一个人硬扛。忙了一天了，脑子都是木的，啥也别想，先去洗把脸，弄点热乎的吃一口。吃完你就往沙发上一躺，想说话我陪你说，不想说话就听我在这儿絮叨一会儿，反正我今晚哪儿也不去，就陪着你，行不行？" }
+      ];
+
+      function interp(points, x, key){
+        if (x <= points[0].chars) {
+          var p0 = points[0], p1 = points[1];
+          return Math.max(0.2, p0[key] + (x - p0.chars) * (p1[key]-p0[key])/(p1.chars-p0.chars));
+        }
+        for (var i=0;i<points.length-1;i++){
+          var a=points[i], b=points[i+1];
+          if (x>=a.chars && x<=b.chars) return a[key] + (x-a.chars)*(b[key]-a[key])/(b.chars-a.chars);
+        }
+        var la=points[points.length-2], lb=points[points.length-1];
+        return lb[key] + (x-lb.chars)*(lb[key]-la[key])/(lb.chars-la.chars);
+      }
+      function fishSynth(chars){ return interp(FISH, chars, "synth"); }
+      function fishAudio(chars){ return interp(FISH, chars, "audio"); }
+      function fmt(s){ return (Math.round(s*10)/10).toFixed(1) + "s"; }
+
+      /* ---------- elements ---------- */
+      function $(id){ return document.getElementById(id); }
+      var micBtn=$("micBtn"), micBtnText=$("micBtnText"), micHint=$("micHint"),
+          statusEl=$("callStatus"), statusText=$("callStatusText"), timerEl=$("callTimer"),
+          wave=$("wave"), avatar=$("avatar"),
+          userBubble=$("userBubble"), userText=$("userText"),
+          replyBubble=$("replyBubble"), replyText=$("replyText"),
+          progressWrap=$("progressWrap"), progressBar=$("progressBar"),
+          progressLabel=$("progressLabel"), progressTime=$("progressTime"),
+          cancelBtn=$("cancelBtn"), speedBtn=$("speedBtn"),
+          typeForm=$("typeForm"), typeInput=$("typeInput"), typeSend=$("typeSend"),
+          supportNote=$("supportNote"), micAlert=$("micAlert");
+
+      function showMicAlert(html){
+        micAlert.innerHTML=html;
+        micAlert.classList.add("show");
+      }
+      function hideMicAlert(){ micAlert.classList.remove("show"); }
+
+      var fastMode=false;
+      speedBtn.addEventListener("click", function(){
+        fastMode=!fastMode;
+        speedBtn.textContent = "合成速度：" + (fastMode ? "快速预览 ×4" : "实时");
+        speedBtn.setAttribute("aria-pressed", fastMode ? "true":"false");
+      });
+
+      function setStatus(text, mode){
+        statusText.textContent=text;
+        statusEl.className="call-status"+(mode?" "+mode:"");
+      }
+
+      /* ---------- call timer ---------- */
+      var callStart=null, callTimerInt=null;
+      function startCallTimer(){
+        if (callStart) return;
+        callStart=Date.now();
+        callTimerInt=setInterval(function(){
+          var s=Math.floor((Date.now()-callStart)/1000);
+          var m=Math.floor(s/60), r=s%60;
+          timerEl.textContent=(m<10?"0":"")+m+":"+(r<10?"0":"")+r;
+        },500);
+      }
+
+      /* ---------- fish data render ---------- */
+      var fishData=$("fishData");
+      var maxV=16;
+      FISH.forEach(function(d){
+        var row=document.createElement("div"); row.className="fish-row";
+        row.innerHTML =
+          '<div class="fish-head"><span class="name">'+d.label+' · 约 '+d.chars+' 字</span>'+
+          '<span class="quote">“'+d.text.slice(0,22)+(d.text.length>22?"…":"")+'”</span></div>'+
+          '<div class="bars">'+
+            '<div class="bar-line"><span class="bl">合成耗时</span><span class="bar-track"><i class="synth" style="width:'+(d.synth/maxV*100)+'%"></i></span><span class="bv">'+fmt(d.synth)+'</span></div>'+
+            '<div class="bar-line"><span class="bl">音频时长</span><span class="bar-track"><i class="audio" style="width:'+(d.audio/maxV*100)+'%"></i></span><span class="bv">'+fmt(d.audio)+'</span></div>'+
+          '</div>';
+        fishData.appendChild(row);
+      });
+
+      /* ---------- estimator ---------- */
+      var lenRange=$("lenRange"), lenOut=$("lenOut");
+      function sampleReply(n){
+        var base="你说的我都听见了，别一个人闷着。累了就歇会儿，我在这儿陪你，想聊啥咱就聊啥，不想说话听我念叨也行。反正今晚不急，慢慢来，天大的事儿也等明天再说，你先把自己照顾好，比啥都强。饿不饿？要不先弄点热乎的垫一口。";
+        if (n<=base.length) return base.slice(0,n);
+        var out=base;
+        while(out.length<n) out+=" 我就坐这儿陪着你。";
+        return out.slice(0,n);
+      }
+      function updateEst(){
+        var n=parseInt(lenRange.value,10);
+        lenOut.textContent=n+" 字";
+        $("replyPreview").textContent="“"+sampleReply(n)+"”";
+        var s=fishSynth(n), a=fishAudio(n);
+        $("estSynth").textContent=fmt(s);
+        $("estAudio").textContent=fmt(a);
+        $("estTotal").textContent=fmt(s+0.6+1.0);
+      }
+      lenRange.addEventListener("input", updateEst);
+      updateEst();
+
+      /* ---------- pipeline readout ---------- */
+      function setStep(id, valId, state, html){
+        var el=$(id); el.classList.remove("active","done");
+        if(state) el.classList.add(state);
+        if(html!=null) $(valId).innerHTML=html;
+      }
+      function resetPipeline(){
+        setStep("stepStt","valStt","","—");
+        setStep("stepGen","valGen","","—");
+        setStep("stepSynth","valSynth","","—");
+        setStep("stepAudio","valAudio","","—");
+        $("totalDelay").textContent="—";
+        var v=$("verdict"); v.textContent="先完整走一轮，这里给你个直观判断。"; v.className="verdict";
+      }
+      function showVerdict(total){
+        var v=$("verdict");
+        if (total<=2.5){ v.textContent="这一轮 "+fmt(total)+" 就出声，跟真通话差不多了，能接受。"; v.className="verdict good"; }
+        else if (total<=5){ v.textContent="这一轮空等 "+fmt(total)+"，有个明显停顿，但成段聊还能忍。"; v.className="verdict mid"; }
+        else { v.textContent="这一轮空等 "+fmt(total)+"，短问短答会难受，适合让磊哥一次多说点。"; v.className="verdict bad"; }
+      }
+
+      /* ---------- log ---------- */
+      var logList=$("logList"), logEmpty=$("logEmpty"), clearLogBtn=$("clearLog"), logCount=0;
+      function escapeHtml(s){ var d=document.createElement("div"); d.textContent=s; return d.innerHTML; }
+      clearLogBtn.addEventListener("click", function(){
+        logList.querySelectorAll(".log-item").forEach(function(n){ n.remove(); });
+        logCount=0; if(logEmpty) logEmpty.style.display=""; clearLogBtn.style.display="none";
+      });
+
+      /* ---------- replies ---------- */
+      function makeReply(userSay){
+        var t=(userSay||"").trim();
+        var pool=[
+          "听见了，你刚说“"+shorten(t)+"”，我都记下了。别急，慢慢说，我在这儿听着呢。",
+          "嗯，你说的“"+shorten(t)+"”我接住了。这事儿咱不慌，一点一点捋，总能捋顺。",
+          "行，我听着呢。“"+shorten(t)+"”——你接着往下说，今晚我哪儿也不去，就陪你聊。"
+        ];
+        if (!t) pool=FISH.map(function(d){return d.text;});
+        var r=pool[Math.floor(Math.random()*pool.length)];
+        return r;
+      }
+      function shorten(t){ return t.length>18 ? t.slice(0,18)+"…" : (t||"…"); }
+
+      /* ---------- turn engine ---------- */
+      var busy=false, cancelled=false, synthTimer=null, progressInt=null;
+
+      function setBusy(b){
+        busy=b;
+        micBtn.disabled=b;
+        typeSend.disabled=b;
+        cancelBtn.disabled=!b;
+        document.querySelectorAll(".preset-btn").forEach(function(x){ x.disabled=b; });
+      }
+
+      /* speak with fallback timer; log is written from ctx so the STT value stays accurate */
+      var currentCtx=null;
+      function speak(text, onDone, estSeconds, ctx){
+        currentCtx=ctx;
+        var done=false;
+        function finish(){
+          if (done) return; done=true;
+          try{ window.speechSynthesis.cancel(); }catch(e){}
+          /* write log here so stt value is right */
+          if (currentCtx){
+            addLogReal(currentCtx);
+            currentCtx=null;
+          }
+          onDone && onDone();
+        }
+        speak._finish=finish;
+        var hasTTS = "speechSynthesis" in window;
+        if (hasTTS){
+          try{
+            window.speechSynthesis.cancel();
+            var u=new SpeechSynthesisUtterance(text);
+            u.lang="zh-CN"; u.rate=1.05;
+            var voices=window.speechSynthesis.getVoices();
+            for (var i=0;i<voices.length;i++){ if (/zh|Chinese/i.test(voices[i].lang+" "+voices[i].name)){ u.voice=voices[i]; break; } }
+            u.onend=finish; u.onerror=finish;
+            window.speechSynthesis.speak(u);
+            /* safety: if TTS hangs, end after est + buffer */
+            setTimeout(function(){ if(!done) finish(); }, (estSeconds+4)*1000);
+            return;
+          }catch(e){ /* fall through */ }
+        }
+        setTimeout(finish, estSeconds*1000*(fastMode?0.25:1));
+      }
+      function addLogReal(ctx){
+        logCount++;
+        if (logEmpty) logEmpty.style.display="none";
+        clearLogBtn.style.display="";
+        var item=document.createElement("div"); item.className="log-item";
+        var sttPart = ctx.sttWasTyped ? "打字（无识别）" : ("识别收尾 "+fmt(ctx.sttSeconds));
+        item.innerHTML='<div class="lt"><span>第 '+logCount+' 轮 · 空等 <b>'+fmt(ctx.total)+'</b></span><span>'+sttPart+' · 想回复 '+fmt(ctx.gen)+' · Fish 合成 '+fmt(ctx.synthFull)+' · 音频 '+fmt(fishAudio(ctx.reply.length))+'</span></div>'+
+          '<div class="lq">你：'+escapeHtml(ctx.userSay)+'<br>磊哥：'+escapeHtml(ctx.reply)+'</div>';
+        logList.insertBefore(item, logList.firstChild);
+      }
+
+      function runProgress(label, seconds, onDone){
+        progressWrap.classList.add("show");
+        progressLabel.textContent=label;
+        var totalMs=seconds*1000/(fastMode?4:1);
+        var t0=performance.now();
+        progressBar.style.width="0%";
+        progressTime.textContent=fmt(seconds);
+        progressInt=setInterval(function(){
+          var p=Math.min(1,(performance.now()-t0)/totalMs);
+          progressBar.style.width=(p*100)+"%";
+          progressTime.textContent=fmt(seconds*(1-p))+" / "+fmt(seconds);
+          if (p>=1){
+            clearInterval(progressInt); progressInt=null;
+            progressWrap.classList.remove("show");
+            onDone();
+          }
+        },100);
+        synthTimer={cancel:function(){ if(progressInt){clearInterval(progressInt); progressInt=null;} progressWrap.classList.remove("show"); }};
+      }
+
+      function finishCancel(){
+        if (synthTimer) synthTimer.cancel();
+        try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
+        wave.classList.remove("active"); avatar.classList.remove("live");
+        progressWrap.classList.remove("show");
+        setStatus("已打断。缓一下，再点话筒重新说","");
+        setBusy(false);
+      }
+      cancelBtn.addEventListener("click", function(){
+        cancelled=true;
+        if (recognizing) stopRecognition();
+        finishCancel();
+      });
+
+      /* presets: run a turn with fixed reply lengths */
+      document.querySelectorAll(".preset-btn").forEach(function(btn){
+        btn.addEventListener("click", function(){
+          if (busy) return;
+          var d=FISH[parseInt(btn.getAttribute("data-preset"),10)];
+          setBusy(true);
+          userBubble.style.display="";
+          userText.textContent="（单测合成：直接听一档 "+d.label+" 回复）";
+          startCallTimer();
+          resetPipeline();
+          setStep("stepStt","valStt","done",'跳过 <small>（单测）</small>');
+          var reply=d.text;
+          replyText.textContent=reply; replyBubble.style.display="none";
+          setStep("stepGen","valGen","done",'0.0s <small>（现成回复）</small>');
+          setStep("stepSynth","valSynth","active","合成中…");
+          setStep("stepAudio","valAudio","",fmt(d.audio));
+          setStatus("Fish 合成中…","busy");
+          setTimeout(function(){
+            replyBubble.style.display="";
+            runProgress("Fish 合成中（实测 "+fmt(d.synth)+"）…", d.synth, function(){
+              if (cancelled){ cancelled=false; return finishCancel(); }
+              setStep("stepSynth","valSynth","done",fmt(d.synth));
+              $("totalDelay").textContent=fmt(d.synth);
+              showVerdict(d.synth);
+              setStatus("磊哥说话中（浏览器嗓子代播）…","on");
+              wave.classList.add("active"); avatar.classList.add("live");
+              speak(reply, function(){
+                wave.classList.remove("active"); avatar.classList.remove("live");
+                setStep("stepAudio","valAudio","done",fmt(d.audio));
+                setStatus("试听完了，再点话筒自己说一轮试试","on");
+                setBusy(false);
+              }, d.audio, {sttWasTyped:true, sttSeconds:0, gen:0, synthFull:d.synth, total:d.synth, userSay:"（单测 "+d.label+"）", reply:reply});
+            });
+          }, 60);
+        });
+      });
+
+      /* typed input turn */
+      typeForm.addEventListener("submit", function(ev){
+        ev.preventDefault();
+        if (busy) return;
+        var v=typeInput.value.trim();
+        if (!v) return;
+        typeInput.value="";
+        setBusy(true);
+        userBubble.style.display="";
+        userText.textContent=v;
+        /* mark typed so log shows correctly */
+        runTurnTyped(v);
+      });
+      function runTurnTyped(v){
+        cancelled=false;
+        startCallTimer();
+        resetPipeline();
+        setStep("stepStt","valStt","done",'打字 <small>（无识别）</small>');
+        var reply=makeReply(v);
+        replyBubble.style.display="none";
+        setStep("stepGen","valGen","active","想着呢…");
+        setStatus("磊哥在想怎么回你…","busy");
+        var genStart=performance.now();
+        setTimeout(function(){
+          if (cancelled) return finishCancel();
+          var gen=(performance.now()-genStart)/1000;
+          setStep("stepGen","valGen","done",fmt(gen));
+          var synthFull=fishSynth(reply.length), audioFull=fishAudio(reply.length);
+          setStep("stepSynth","valSynth","active","合成中…");
+          setStep("stepAudio","valAudio","",fmt(audioFull)+" <small>（估算）</small>");
+          replyText.textContent=reply; replyBubble.style.display="";
+          runProgress("Fish 合成中（按实测 "+fmt(synthFull)+" 等长等待）…", synthFull, function(){
+            if (cancelled) return finishCancel();
+            setStep("stepSynth","valSynth","done",fmt(synthFull)+(fastMode?' <small>（已加速）</small>':""));
+            var total=gen+synthFull;
+            $("totalDelay").textContent=fmt(total);
+            showVerdict(total);
+            setStatus("磊哥说话中（浏览器嗓子代播，听延迟不听音色）…","on");
+            wave.classList.add("active"); avatar.classList.add("live");
+            speak(reply, function(){
+              wave.classList.remove("active"); avatar.classList.remove("live");
+              setStep("stepAudio","valAudio","done",fmt(audioFull)+" <small>（估算）</small>");
+              setStatus("这一轮完了，再来一句试试","on");
+              setBusy(false);
+            }, audioFull, {sttWasTyped:true, sttSeconds:0, gen:gen, synthFull:synthFull, total:total, userSay:v, reply:reply});
+          });
+        }, (0.7+Math.random()*0.6)*1000);
+      }
+
+      /* ---------- speech recognition ---------- */
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var recognizing=false, recognition=null, speechEndAt=null, stopPressedAt=null, finalHandled=false;
+      var recFailed=false; /* set by onerror so onend doesn't wipe the error message */
+
+      micBtn.addEventListener("click", function(){
+        if (busy) return;
+        if (!SR){
+          showMicAlert("<b>这个浏览器用不了语音识别</b>，所以点话筒不会有反应（常见于手机 App 内置浏览器、iOS Safari、微信里打开）。想测识别这一段，请把这页在<b>电脑 Chrome</b> 里打开；现在也可以先用下面的输入框打字，照样能测回复＋合成的延迟。");
+          return;
+        }
+        if (!recognizing) requestMicThenStart();
+        else stopRecognition();
+      });
+
+      if (!SR){
+        supportNote.classList.add("show");
+        micHint.textContent="当前浏览器没有语音识别，点话筒会看到上面的说明；用下面的输入框打字也能测后面两段延迟。";
+      }
+
+      /* Ask for the mic first: inside an embedded page the permission is often
+         blocked silently, and SpeechRecognition alone fails with no visible
+         feedback. getUserMedia surfaces the real reason. */
+      function requestMicThenStart(){
+        hideMicAlert();
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+          setStatus("正在请求麦克风权限，浏览器弹窗里点“允许”…","busy");
+          navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
+            stream.getTracks().forEach(function(t){ t.stop(); });
+            startRecognition();
+          }).catch(function(err){
+            micPermissionFail(err);
+          });
+        } else {
+          startRecognition();
+        }
+      }
+      function micPermissionFail(err){
+        var name=(err && err.name) || "";
+        setStatus("麦克风没放行，识别起不来","");
+        if (name==="NotAllowedError" || name==="SecurityError"){
+          showMicAlert("<b>麦克风权限被拦住了</b>，所以点话筒没动静。这页是嵌在 App 里打开的，嵌入页面经常拿不到麦克风——两个办法：① 在<b>电脑 Chrome</b> 里打开这页，点话筒时弹窗选“允许”；② 如果 Chrome 地址栏左侧有个被划掉的麦克风图标，点它改成允许，再刷新重试。下面打字测不受影响。");
+          micHint.textContent="麦克风被拦住了，看上面黄框里的办法；打字发送照样能测。";
+        } else if (name==="NotFoundError" || name==="OverconstrainedError"){
+          showMicAlert("<b>没找到可用的麦克风</b>：检查一下麦克风有没有插好、系统设置里有没有被禁用。下面打字测不受影响。");
+        } else {
+          showMicAlert("<b>麦克风启动失败</b>（"+escapeHtml(name||"未知错误")+"）。换电脑 Chrome 打开这页再试；下面打字测不受影响。");
+        }
+      }
+
+      function startRecognition(){
+        recognition=new SR();
+        recognition.lang="zh-CN";
+        recognition.interimResults=true;
+        recognition.continuous=true;
+        recognition.maxAlternatives=1;
+        finalHandled=false; speechEndAt=null; stopPressedAt=null; recFailed=false;
+        userBubble.style.display="";
+        userText.innerHTML='<span class="interim">听着呢，说吧…</span>';
+        replyBubble.style.display="none";
+        resetPipeline();
+        setStep("stepStt","valStt","active","听着呢…");
+
+        recognition.onstart=function(){
+          recognizing=true;
+          hideMicAlert();
+          micBtn.classList.add("listening");
+          micBtnText.textContent="停";
+          wave.classList.add("active"); avatar.classList.add("live");
+          setStatus("通话中 · 正在听你说，说完点“停”","on");
+          startCallTimer();
+        };
+        recognition.onspeechend=function(){
+          if (!speechEndAt) speechEndAt=performance.now();
+        };
+        recognition.onresult=function(ev){
+          var interim="", finalTxt="";
+          for (var i=ev.resultIndex;i<ev.results.length;i++){
+            if (ev.results[i].isFinal) finalTxt+=ev.results[i][0].transcript;
+            else interim+=ev.results[i][0].transcript;
+          }
+          if (interim) userText.innerHTML=escapeHtml(interim)+'<span class="interim">…</span>';
+          if (finalTxt && !finalHandled){
+            finalHandled=true;
+            var finalAt=performance.now();
+            var base = speechEndAt || stopPressedAt || finalAt;
+            var stt=Math.max(0.05,(finalAt-base)/1000);
+            userText.textContent=finalTxt;
+            cleanupRecUI();
+            setBusy(true);
+            runTurnVoice(finalTxt, stt);
+          }
+        };
+        recognition.onerror=function(ev){
+          if (ev.error!=="aborted") recFailed=true;
+          cleanupRecUI();
+          if (ev.error==="not-allowed" || ev.error==="service-not-allowed"){
+            setStatus("麦克风没给权限，识别起不来","");
+            showMicAlert("<b>麦克风权限被拦住了</b>，所以点话筒没动静。这页是嵌在 App 里打开的，嵌入页面经常拿不到麦克风——两个办法：① 在<b>电脑 Chrome</b> 里打开这页，点话筒时弹窗选“允许”；② 如果 Chrome 地址栏左侧有个被划掉的麦克风图标，点它改成允许，再刷新重试。下面打字测不受影响。");
+            micHint.textContent="麦克风被拦住了，看上面黄框里的办法；打字发送照样能测。";
+          } else if (ev.error==="audio-capture"){
+            setStatus("没找到可用的麦克风","");
+            showMicAlert("<b>没找到可用的麦克风</b>：检查一下麦克风有没有插好、系统设置里有没有被禁用。下面打字测不受影响。");
+          } else if (ev.error==="no-speech"){
+            setStatus("没听清，再点话筒说一遍","");
+          } else if (ev.error!=="aborted"){
+            setStatus("识别出了点问题（"+ev.error+"），再试一次或改打字","");
+          }
+        };
+        recognition.onend=function(){
+          recognizing=false;
+          if (!finalHandled && !busy && !recFailed){
+            cleanupRecUI();
+            setStatus("还没开始，点下面话筒说话","");
+          }
+        };
+        try{ recognition.start(); }catch(e){
+          recFailed=true;
+          setStatus("识别启动失败，改用打字试试","");
+          showMicAlert("<b>语音识别没能启动起来</b>。换电脑 Chrome 打开这页再试话筒；下面打字测不受影响。");
+        }
+      }
+
+      function stopRecognition(){
+        stopPressedAt=performance.now();
+        if (!speechEndAt) speechEndAt=stopPressedAt;
+        setStatus("正在出字…","busy");
+        try{ recognition && recognition.stop(); }catch(e){}
+      }
+      function cleanupRecUI(){
+        recognizing=false;
+        micBtn.classList.remove("listening");
+        micBtnText.textContent="说话";
+        wave.classList.remove("active"); avatar.classList.remove("live");
+      }
+
+      function runTurnVoice(finalTxt, stt){
+        cancelled=false;
+        setStep("stepStt","valStt","done",fmt(stt));
+        var reply=makeReply(finalTxt);
+        setStep("stepGen","valGen","active","想着呢…");
+        setStatus("磊哥在想怎么回你…","busy");
+        var genStart=performance.now();
+        setTimeout(function(){
+          if (cancelled) return finishCancel();
+          var gen=(performance.now()-genStart)/1000;
+          setStep("stepGen","valGen","done",fmt(gen));
+          var synthFull=fishSynth(reply.length), audioFull=fishAudio(reply.length);
+          setStep("stepSynth","valSynth","active","合成中…");
+          setStep("stepAudio","valAudio","",fmt(audioFull)+" <small>（估算）</small>");
+          replyText.textContent=reply; replyBubble.style.display="";
+          runProgress("Fish 合成中（按实测 "+fmt(synthFull)+" 等长等待）…", synthFull, function(){
+            if (cancelled) return finishCancel();
+            setStep("stepSynth","valSynth","done",fmt(synthFull)+(fastMode?' <small>（已加速）</small>':""));
+            var total=stt+gen+synthFull;
+            $("totalDelay").textContent=fmt(total);
+            showVerdict(total);
+            setStatus("磊哥说话中（浏览器嗓子代播，听延迟不听音色）…","on");
+            wave.classList.add("active"); avatar.classList.add("live");
+            speak(reply, function(){
+              wave.classList.remove("active"); avatar.classList.remove("live");
+              setStep("stepAudio","valAudio","done",fmt(audioFull)+" <small>（估算）</small>");
+              setStatus("这一轮完了，再点话筒接着说","on");
+              setBusy(false);
+            }, audioFull, {sttWasTyped:false, sttSeconds:stt, gen:gen, synthFull:synthFull, total:total, userSay:finalTxt, reply:reply});
+          });
+        }, (0.7+Math.random()*0.6)*1000);
+      }
+
+      if ("speechSynthesis" in window){
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged=function(){ window.speechSynthesis.getVoices(); };
+      }
+    })();
+    </script>
+  </body>
+</html>
